@@ -1,0 +1,291 @@
+{% extends "base.html" %}
+{% set active = 'profiles' %}
+{% block title %}Faculty Profiles - VIT{% endblock %}
+{% block content %}
+<h1>🎓 Faculty Research Profiles</h1>
+
+<!-- Fetch status banner -->
+<div id="statusBanner" style="display:none;" class="alert alert-info">
+    ⏳ Scholar data is still being fetched (<span id="fetchedCount">0</span>/<span id="totalCount">0</span> faculty done).
+    Showing available data for now.
+</div>
+
+<div class="search-box">
+    <input type="text" id="searchInput" placeholder="Type a faculty name to search..." oninput="searchFaculty()">
+</div>
+
+<div id="matchList" style="margin-bottom:1rem;"></div>
+
+<!-- Profile section -->
+<div id="profileSection" style="display:none;">
+
+    <div class="profile-card">
+        <img id="profileImg" src="" alt="Profile Photo" onerror="this.src='https://upload.wikimedia.org/wikipedia/commons/9/99/Sample_User_Icon.png'">
+        <div class="profile-info">
+            <h2 id="profileName"></h2>
+            <p id="profileDept" style="font-size:1rem; color:#555;"></p>
+            <p id="profileAffiliation" style="color:#777; font-size:0.9rem;"></p>
+            <p id="profileInterests" style="color:#444; font-size:0.9rem; margin-top:6px;"></p>
+            <p style="margin-top:10px;">
+                <a id="profileScholarLink" class="btn btn-outline" href="#" target="_blank" style="font-size:0.85rem; padding:7px 14px;">
+                    🔗 View on Google Scholar
+                </a>
+            </p>
+        </div>
+    </div>
+
+    <!-- Metrics -->
+    <div class="metrics-row">
+        <div class="metric-box">
+            <div class="metric-value" id="metricCitations">—</div>
+            <div class="metric-label">📈 Total Citations</div>
+        </div>
+        <div class="metric-box">
+            <div class="metric-value" id="metricCitations5y">—</div>
+            <div class="metric-label">📈 Citations (Last 5y)</div>
+        </div>
+        <div class="metric-box">
+            <div class="metric-value" id="metricHindex">—</div>
+            <div class="metric-label">📊 h-index</div>
+        </div>
+        <div class="metric-box">
+            <div class="metric-value" id="metricHindex5y">—</div>
+            <div class="metric-label">📊 h-index (Last 5y)</div>
+        </div>
+        <div class="metric-box">
+            <div class="metric-value" id="metricI10">—</div>
+            <div class="metric-label">🔢 i10-index</div>
+        </div>
+        <div class="metric-box">
+            <div class="metric-value" id="metricI105y">—</div>
+            <div class="metric-label">🔢 i10-index (Last 5y)</div>
+        </div>
+    </div>
+
+    <!-- Publications per year chart -->
+    <div id="chartSection" style="display:none; background:#fff; border-radius:14px; padding:1.5rem; box-shadow:0 4px 14px rgba(0,0,0,0.08); margin:1.5rem 0;">
+        <h2>📊 Publications Per Year</h2>
+        <canvas id="pubChart" height="90"></canvas>
+    </div>
+
+    <!-- Publications table -->
+    <div id="pubSection" style="display:none;">
+        <h2 style="margin-bottom:0.8rem;">📄 Publications <span id="pubCount" style="font-size:1rem; font-weight:normal; color:#666;"></span></h2>
+
+        <div style="margin-bottom:1rem; display:flex; gap:10px; flex-wrap:wrap;">
+            <input type="text" id="pubSearch" placeholder="Filter publications..." oninput="filterPubs()"
+                style="padding:8px 14px; border:2px solid #ccd; border-radius:8px; font-size:0.9rem; flex:1; min-width:200px;">
+            <select id="yearFilter" onchange="filterPubs()"
+                style="padding:8px 14px; border:2px solid #ccd; border-radius:8px; font-size:0.9rem;">
+                <option value="">All Years</option>
+            </select>
+        </div>
+
+        <table id="pubTable">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Title</th>
+                    <th>Year</th>
+                    <th>Journal / Venue</th>
+                    <th>Citations</th>
+                </tr>
+            </thead>
+            <tbody id="pubTableBody"></tbody>
+        </table>
+        <p id="noPubsMsg" style="display:none; color:#888; text-align:center; padding:1rem;">No publications match your filter.</p>
+    </div>
+
+    <div id="noScholarMsg" style="display:none;" class="alert alert-warning">
+        ⚠️ Full publication data not yet fetched for this faculty. Run <code>python fetch_data.py</code> to fetch all data.
+    </div>
+</div>
+
+<!-- Full table when nothing searched -->
+<div id="fullTable">
+    <h2>📊 All Faculty</h2>
+    <div class="spinner" id="tableSpinner">Loading...</div>
+    <table id="facultyTable" style="display:none; margin-top:1rem;">
+        <thead>
+            <tr><th>#</th><th>Name</th><th>Department</th><th>Status</th></tr>
+        </thead>
+        <tbody id="facultyTableBody"></tbody>
+    </table>
+</div>
+
+<script>
+let allPubs = [];
+let pubChartInstance = null;
+
+// Check fetch status
+async function checkStatus() {
+    const res = await fetch('/api/status');
+    const s = await res.json();
+    if (s.fetched < s.total_faculty) {
+        document.getElementById('statusBanner').style.display = 'block';
+        document.getElementById('fetchedCount').textContent = s.fetched;
+        document.getElementById('totalCount').textContent = s.total_faculty;
+    }
+}
+
+async function loadAllFaculty() {
+    const res = await fetch('/api/faculty/all');
+    const faculty = await res.json();
+    const tbody = document.getElementById('facultyTableBody');
+    faculty.forEach((f, i) => {
+        tbody.innerHTML += `<tr>
+            <td>${i+1}</td>
+            <td><strong>${f['Name']}</strong></td>
+            <td>${f['Department']}</td>
+            <td>${f['Scholar ID'] !== 'Not Found' ? '🟢 Has Scholar ID' : '🔴 No Scholar ID'}</td>
+        </tr>`;
+    });
+    document.getElementById('tableSpinner').style.display = 'none';
+    document.getElementById('facultyTable').style.display = 'table';
+}
+
+let searchTimeout = null;
+function searchFaculty() {
+    clearTimeout(searchTimeout);
+    const q = document.getElementById('searchInput').value.trim();
+    if (!q) {
+        document.getElementById('matchList').innerHTML = '';
+        document.getElementById('profileSection').style.display = 'none';
+        document.getElementById('fullTable').style.display = 'block';
+        return;
+    }
+    searchTimeout = setTimeout(async () => {
+        const res = await fetch(`/api/faculty/search?q=${encodeURIComponent(q)}`);
+        const matches = await res.json();
+        const matchList = document.getElementById('matchList');
+        if (matches.length === 0) {
+            matchList.innerHTML = '<div class="alert alert-warning">No faculty found.</div>';
+            document.getElementById('profileSection').style.display = 'none';
+            document.getElementById('fullTable').style.display = 'none';
+            return;
+        }
+        document.getElementById('fullTable').style.display = 'none';
+        matchList.innerHTML = `<select onchange="loadProfile(this.value)" style="padding:10px 16px; border:2px solid #004080; border-radius:8px; font-size:1rem; min-width:300px;">
+            <option value="">-- Select a faculty --</option>
+            ${matches.map(f => `<option value="${f['Scholar ID']}">${f['Name']} (${f['Department']})</option>`).join('')}
+        </select>`;
+    }, 300);
+}
+
+async function loadProfile(scholarId) {
+    if (!scholarId || scholarId === 'Not Found') {
+        document.getElementById('profileSection').style.display = 'none';
+        return;
+    }
+
+    document.getElementById('profileSection').style.display = 'block';
+    document.getElementById('pubSection').style.display = 'none';
+    document.getElementById('chartSection').style.display = 'none';
+    document.getElementById('noScholarMsg').style.display = 'none';
+    document.getElementById('pubTableBody').innerHTML = '';
+
+    const res = await fetch(`/api/faculty/profile?id=${encodeURIComponent(scholarId)}`);
+    const d = await res.json();
+
+    document.getElementById('profileImg').src = d.image_url;
+    document.getElementById('profileName').textContent = '👤 ' + d['Name'];
+    document.getElementById('profileDept').textContent = '🏢 Department: ' + d['Department'];
+    document.getElementById('profileAffiliation').textContent = d.affiliation || '';
+    document.getElementById('profileInterests').textContent = d.interests?.length ? '🔬 ' + d.interests.join(', ') : '';
+    document.getElementById('profileScholarLink').href = d.scholar_url;
+
+    document.getElementById('metricCitations').textContent = d.cited_by ?? '—';
+    document.getElementById('metricCitations5y').textContent = d.cited_by_5y ?? '—';
+    document.getElementById('metricHindex').textContent = d.hindex ?? '—';
+    document.getElementById('metricHindex5y').textContent = d.hindex5y ?? '—';
+    document.getElementById('metricI10').textContent = d.i10index ?? '—';
+    document.getElementById('metricI105y').textContent = d.i10index5y ?? '—';
+
+    if (d.data_source === 'scholar' && d.publications?.length > 0) {
+        allPubs = d.publications;
+        renderPublications(allPubs);
+        renderChart(allPubs);
+        document.getElementById('pubSection').style.display = 'block';
+        document.getElementById('chartSection').style.display = 'block';
+        document.getElementById('pubCount').textContent = `(${allPubs.length} total)`;
+    } else {
+        document.getElementById('noScholarMsg').style.display = 'block';
+    }
+}
+
+function renderChart(pubs) {
+    const yearCounts = {};
+    pubs.forEach(p => {
+        const y = p.year;
+        if (y && y !== 'N/A') yearCounts[y] = (yearCounts[y] || 0) + 1;
+    });
+    const sorted = Object.keys(yearCounts).sort();
+    const ctx = document.getElementById('pubChart').getContext('2d');
+    if (pubChartInstance) pubChartInstance.destroy();
+    pubChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: sorted,
+            datasets: [{
+                label: 'Publications',
+                data: sorted.map(y => yearCounts[y]),
+                backgroundColor: 'rgba(0, 64, 128, 0.75)',
+                borderRadius: 5
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: {
+                y: { beginAtZero: true, ticks: { stepSize: 1 }, title: { display: true, text: 'Number of Papers' } },
+                x: { title: { display: true, text: 'Year' } }
+            }
+        }
+    });
+}
+
+function renderPublications(pubs) {
+    // Populate year filter
+    const years = [...new Set(pubs.map(p => p.year).filter(y => y && y !== 'N/A'))].sort().reverse();
+    const yearSel = document.getElementById('yearFilter');
+    yearSel.innerHTML = '<option value="">All Years</option>' + years.map(y => `<option value="${y}">${y}</option>`).join('');
+
+    buildTable(pubs);
+}
+
+function buildTable(pubs) {
+    const tbody = document.getElementById('pubTableBody');
+    tbody.innerHTML = '';
+    if (pubs.length === 0) {
+        document.getElementById('noPubsMsg').style.display = 'block';
+        return;
+    }
+    document.getElementById('noPubsMsg').style.display = 'none';
+    pubs.forEach((p, i) => {
+        const title = p.url
+            ? `<a href="${p.url}" target="_blank" style="color:#004080; text-decoration:none; font-weight:500;">${p.title}</a>`
+            : `<span style="font-weight:500;">${p.title}</span>`;
+        tbody.innerHTML += `<tr>
+            <td style="color:#888; min-width:30px;">${i+1}</td>
+            <td>${title}</td>
+            <td style="white-space:nowrap;">${p.year}</td>
+            <td style="color:#555; font-size:0.85rem;">${p.journal || '—'}</td>
+            <td style="text-align:center;">${p.citations || 0}</td>
+        </tr>`;
+    });
+}
+
+function filterPubs() {
+    const q = document.getElementById('pubSearch').value.toLowerCase();
+    const yr = document.getElementById('yearFilter').value;
+    const filtered = allPubs.filter(p =>
+        (!q || p.title.toLowerCase().includes(q) || (p.journal||'').toLowerCase().includes(q)) &&
+        (!yr || p.year == yr)
+    );
+    buildTable(filtered);
+}
+
+checkStatus();
+loadAllFaculty();
+</script>
+{% endblock %}

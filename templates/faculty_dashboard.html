@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% set active = 'dashboard' %}
+{% block title %}Faculty Dashboard - VIT{% endblock %}
+{% block content %}
+<h1>🎓 Faculty Research Profile Dashboard</h1>
+<p style="color:#555; margin-bottom:1.5rem;">Browse by designation to view faculty research profiles.</p>
+
+<div class="card-grid">
+    <div class="card">
+        <img src="https://cdn-icons-png.flaticon.com/512/3135/3135789.png" alt="Director">
+        <h3>Director</h3>
+        <p>Browse research profiles, citations and scholarly work.</p>
+        <a href="/faculty-profiles" class="btn">View Profiles</a>
+    </div>
+    <div class="card">
+        <img src="https://cdn-icons-png.flaticon.com/512/3135/3135789.png" alt="Dean">
+        <h3>Dean</h3>
+        <p>Browse research profiles, citations and scholarly work.</p>
+        <a href="/faculty-profiles" class="btn">View Profiles</a>
+    </div>
+    <div class="card">
+        <img src="https://cdn-icons-png.flaticon.com/512/3135/3135789.png" alt="Professor">
+        <h3>Professor</h3>
+        <p>Browse research profiles, citations and scholarly work.</p>
+        <a href="/faculty-profiles" class="btn">View Profiles</a>
+    </div>
+    <div class="card">
+        <img src="https://cdn-icons-png.flaticon.com/512/3135/3135789.png" alt="Assistant Professor">
+        <h3>Assistant Professor</h3>
+        <p>Browse research profiles, citations and scholarly work.</p>
+        <a href="/faculty-profiles" class="btn">View Profiles</a>
+    </div>
+</div>
+{% endblock %}
