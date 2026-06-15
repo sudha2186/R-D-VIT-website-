@@ -1,1 +1,1 @@
-# R-D-VIT-website-
+# R&D VIT website page
